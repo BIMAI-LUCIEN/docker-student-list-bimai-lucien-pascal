@@ -1,0 +1,9 @@
+.git
+.gitignore
+README.md
+screenshots/
+website/
+scripts/
+docker-compose*.yml
+__pycache__/
+*.pyc

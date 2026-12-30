@@ -1,0 +1,35 @@
+services:
+  api:
+    image: student_list_api:1.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ccn_student_api
+    restart: unless-stopped
+    volumes:
+      - ./student_age.json:/data/student_age.json:ro
+    ports:
+      - "5000:5000"
+    networks:
+      - ccn_student_net
+
+  website:
+    image: php:apache
+    container_name: ccn_student_web
+    restart: unless-stopped
+    environment:
+      - USERNAME=toto
+      - PASSWORD=python
+      - API_HOST=api:5000
+    volumes:
+      - ./website:/var/www/html
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - ccn_student_net
+
+networks:
+  ccn_student_net:
+    driver: bridge

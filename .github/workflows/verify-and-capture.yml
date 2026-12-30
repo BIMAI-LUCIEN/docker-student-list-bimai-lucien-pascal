@@ -1,0 +1,114 @@
+name: Verify Docker POC and Capture Screenshots
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  verify-poc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & Playwright Chromium
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: 1. Build and test standalone API container
+        run: |
+          mkdir -p screenshots
+          {
+            echo "$ docker build -t student_list_api:1.0 ."
+            docker build -t student_list_api:1.0 . | tail -n 12
+            echo ""
+            echo "$ docker run -d --name student_api -p 5000:5000 -v \$(pwd)/student_age.json:/data/student_age.json:ro student_list_api:1.0"
+            docker run -d --name student_api -p 5000:5000 -v "$(pwd)/student_age.json:/data/student_age.json:ro" student_list_api:1.0
+            sleep 3
+            echo ""
+            echo "$ docker logs student_api"
+            docker logs student_api 2>&1
+            echo ""
+            echo "$ curl -i -u toto:python -X GET http://localhost:5000/ccntechnologies/api/v1.0/get_student_ages"
+            curl -fsS -i -u toto:python -X GET http://localhost:5000/ccntechnologies/api/v1.0/get_student_ages
+            echo ""
+          } | tee /tmp/api_test_output.txt
+
+          # Remove standalone container as required before docker-compose
+          docker rm -f student_api
+
+      - name: 2. Deploy with Docker Compose (API + Website)
+        run: |
+          docker compose up -d
+          sleep 4
+          docker compose ps
+          curl -fsS http://localhost:8080 | grep -q "Lister les étudiants"
+
+      - name: 3. Deploy Private Registry + UI and push image
+        run: |
+          docker compose -f docker-compose.registry.yml up -d
+          sleep 4
+          docker tag student_list_api:1.0 localhost:5001/student_list_api:1.0
+          docker push localhost:5001/student_list_api:1.0
+          curl -fsS http://localhost:5001/v2/_catalog
+          curl -fsS http://localhost:5001/v2/student_list_api/tags/list
+
+      - name: 4. Capture real screenshots via Playwright
+        run: |
+          cat << 'EOF' > /tmp/capture.mjs
+          import fs from 'fs';
+          import { chromium } from 'playwright';
+
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+
+          // Capture 1: Real terminal output of API build + logs + curl
+          const termText = fs.readFileSync('/tmp/api_test_output.txt', 'utf8')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          await page.setContent(`
+            <!DOCTYPE html>
+            <html>
+            <body style="margin:0;background:#0d1117;color:#e6edf3;font-family:'JetBrains Mono',Consolas,monospace;padding:28px;">
+              <div style="background:#161b22;border:1px solid #30363d;border-radius:10px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,0.45);">
+                <div style="background:#21262d;padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #30363d;">
+                  <span style="width:12px;height:12px;border-radius:50%;background:#ff5f56;display:inline-block;"></span>
+                  <span style="width:12px;height:12px;border-radius:50%;background:#ffbd2e;display:inline-block;"></span>
+                  <span style="width:12px;height:12px;border-radius:50%;background:#27c93f;display:inline-block;"></span>
+                  <span style="margin-left:10px;color:#8b949e;font-size:13px;">CCNTechnologies — Test API Flask (docker build / logs / curl)</span>
+                </div>
+                <pre style="margin:0;padding:20px;font-size:13px;line-height:1.5;white-space:pre-wrap;">${termText}</pre>
+              </div>
+            </body>
+            </html>
+          `);
+          await page.screenshot({ path: 'screenshots/01-api-curl-test.png', fullPage: true });
+
+          // Capture 2: Real Website PHP after clicking "Lister les étudiants"
+          await page.goto('http://localhost:8080', { waitUntil: 'networkidle' });
+          await page.click('button[type="submit"]');
+          await page.waitForSelector('table tbody tr', { timeout: 10000 });
+          await page.screenshot({ path: 'screenshots/02-website-student-list.png', fullPage: true });
+
+          // Capture 3: Real Private Docker Registry UI showing pushed image
+          await page.goto('http://localhost:8081', { waitUntil: 'networkidle' });
+          await page.waitForTimeout(3000);
+          await page.screenshot({ path: 'screenshots/03-private-registry-ui.png', fullPage: true });
+
+          await browser.close();
+          EOF
+          node /tmp/capture.mjs
+          ls -la screenshots/
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-screenshots
+          path: screenshots/*.png
