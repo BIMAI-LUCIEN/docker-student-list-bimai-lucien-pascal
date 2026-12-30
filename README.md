@@ -30,7 +30,7 @@ flowchart LR
 │   └── index.php                 # Interface Web PHP consommant l'API
 ├── scripts/
 │   └── verify-poc.sh             # Script de validation automatisée Linux/CentOS
-└── screenshots/                  # Captures d'écran de preuve (à compléter après exécution Docker)
+└── screenshots/                  # Captures d'écran réelles du POC vérifié
 ```
 
 ---
@@ -97,7 +97,9 @@ curl -u toto:python -X GET http://localhost:5000/ccntechnologies/api/v1.0/get_st
 }
 ```
 
-> 📸 **Capture d'écran à insérer :** `screenshots/01-api-curl-test.png` (build + `docker logs` + réponse `curl`).
+### Capture d'écran — Build, logs et test `curl` de l'API
+
+![Test API Flask avec curl](screenshots/01-api-curl-test.png)
 
 ---
 
@@ -121,7 +123,9 @@ docker compose ps
 
 Ouvrir `http://<IP_SERVEUR>:8080` dans un navigateur et cliquer sur **« Lister les étudiants »**.
 
-> 📸 **Capture d'écran à insérer :** `screenshots/02-website-student-list.png` (tableau des étudiants affiché dans le navigateur).
+### Capture d'écran — Interface Web PHP (`Lister les étudiants`)
+
+![Liste des étudiants sur l'interface Web PHP](screenshots/02-website-student-list.png)
 
 ---
 
@@ -148,7 +152,9 @@ curl http://localhost:5001/v2/student_list_api/tags/list
 
 Ouvrir `http://<IP_SERVEUR>:8081` pour visualiser l'image `student_list_api:1.0` dans l'interface Web du registre.
 
-> 📸 **Capture d'écran à insérer :** `screenshots/03-private-registry-ui.png` (push terminal + interface Web du registre affichant `student_list_api:1.0`).
+### Capture d'écran — Registre Docker privé (`student_list_api:1.0`)
+
+![Interface Web du registre Docker privé](screenshots/03-private-registry-ui.png)
 
 ---
 
