@@ -63,7 +63,7 @@ jobs:
 
       - name: 4. Capture real screenshots via Playwright
         run: |
-          cat << 'EOF' > /tmp/capture.mjs
+          cat << 'EOF' > ./capture.mjs
           import fs from 'fs';
           import { chromium } from 'playwright';
 
@@ -104,7 +104,8 @@ jobs:
 
           await browser.close();
           EOF
-          node /tmp/capture.mjs
+          node ./capture.mjs
+          rm -f ./capture.mjs
           ls -la screenshots/
 
       - name: Upload screenshots artifact
